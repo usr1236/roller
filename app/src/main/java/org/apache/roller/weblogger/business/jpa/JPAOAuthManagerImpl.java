@@ -18,9 +18,7 @@
 
 package org.apache.roller.weblogger.business.jpa;
 
-import java.io.IOException; 
-import java.sql.Timestamp;
-import java.util.Date;
+import java.io.IOException;
 import java.util.UUID;
 import jakarta.persistence.TypedQuery;
 import net.oauth.OAuthAccessor;
@@ -64,7 +62,7 @@ public class JPAOAuthManagerImpl implements OAuthManager {
         this.strategy = strategy;
         this.validator = validator;
     }
-    
+
     @Override
     public OAuthServiceProvider getServiceProvider() {
         return new OAuthServiceProvider(
@@ -95,9 +93,9 @@ public class JPAOAuthManagerImpl implements OAuthManager {
 
         return consumer;
     }
-    
+
     /**
-     * Get the access token and token secret for the given oauth_token. 
+     * Get the access token and token secret for the given oauth_token.
      */
     @Override
     public OAuthAccessor getAccessor(OAuthMessage requestMessage)
@@ -115,14 +113,14 @@ public class JPAOAuthManagerImpl implements OAuthManager {
 
         String consumerKey = requestMessage.getConsumerKey();
         if (accessor == null && StringUtils.isNotEmpty(consumerKey)) {
-            // caller provided contumer key, do we have an accessor yet
+            // caller provided consumer key, do we have an accessor yet
             accessor = getAccessorByKey(consumerKey);
         }
         return accessor;
     }
 
     /**
-     * Set the access token 
+     * Set the access token
      */
     @Override
     public void markAsAuthorized(OAuthAccessor accessor, String userId)
@@ -133,7 +131,7 @@ public class JPAOAuthManagerImpl implements OAuthManager {
             record.setUserName(userId);
             record.setAuthorized(Boolean.TRUE);
             strategy.store(record);
-            
+
         } catch (WebloggerException ex) {
             throw new OAuthException("ERROR: setting authorization flag", ex);
         }
@@ -150,14 +148,9 @@ public class JPAOAuthManagerImpl implements OAuthManager {
 
         // generate oauth_token and oauth_secret
         String consumer_key = accessor.consumer.consumerKey;
-        // generate token and secret based on consumer_key
 
-        // for now use md5 of name + current time as token
-        String token_data = consumer_key + System.nanoTime();
-        String token = DigestUtils.md5Hex(token_data);
-        // for now use md5 of name + current time + token as secret
-        String secret_data = consumer_key + System.nanoTime() + token;
-        String secret = DigestUtils.md5Hex(secret_data);
+        String token = generateToken(consumer_key);
+        String secret = generateToken(consumer_key + token);
 
         accessor.requestToken = token;
         accessor.tokenSecret = secret;
@@ -166,9 +159,9 @@ public class JPAOAuthManagerImpl implements OAuthManager {
         // add to the local cache
         addAccessor(accessor);
     }
-    
+
     /**
-     * Generate a fresh request token and secret for a consumer.
+     * Generate a fresh access token for a consumer, replacing the request token.
      * @throws OAuthException
      */
     @Override
@@ -176,16 +169,12 @@ public class JPAOAuthManagerImpl implements OAuthManager {
             throws OAuthException {
 
         try {
-            // generate oauth_token and oauth_secret
-            // generate token and secret based on consumer_key
             String consumer_key = accessor.consumer.consumerKey;
 
             OAuthAccessorRecord record = (OAuthAccessorRecord) strategy.load(
                 OAuthAccessorRecord.class, accessor.consumer.consumerKey);
-            
-            // for now use md5 of name + current time as token
-            String token_data = consumer_key + System.nanoTime();
-            String token = DigestUtils.md5Hex(token_data);
+
+            String token = generateToken(consumer_key);
 
             record.setRequestToken(null);
             record.setAccessToken(token);
@@ -209,15 +198,12 @@ public class JPAOAuthManagerImpl implements OAuthManager {
         } catch (WebloggerException ex) {
             throw new OAuthException("ERROR storing accessor", ex);
         }
-        
-        return new OAuthConsumer(null,
-            record.getConsumerKey(),
-            record.getConsumerSecret(),
-            getServiceProvider());
+
+        return record.toConsumer(getServiceProvider());
     }
 
     @Override
-    public OAuthConsumer addConsumer(String consumerKey) 
+    public OAuthConsumer addConsumer(String consumerKey)
             throws OAuthException, WebloggerException {
         if (getConsumer() == null) {
             return addConsumer(null, consumerKey);
@@ -238,11 +224,7 @@ public class JPAOAuthManagerImpl implements OAuthManager {
             log.debug("ERROR fetching site-wide consumer", ex);
         }
         if (record != null) {
-            return new OAuthConsumer(
-                null,
-                record.getConsumerKey(),
-                record.getConsumerSecret(),
-                getServiceProvider());
+            return record.toConsumer(getServiceProvider());
         }
         return null;
     }
@@ -260,51 +242,20 @@ public class JPAOAuthManagerImpl implements OAuthManager {
             log.debug("ERROR fetching consumer", ex);
         }
         if (record != null) {
-            OAuthConsumer consumer = new OAuthConsumer(
-                null,
-                record.getConsumerKey(),
-                record.getConsumerSecret(),
-                getServiceProvider());
-            consumer.setProperty("userName", record.getUserName());
-            return consumer;
+            return record.toConsumer(getServiceProvider());
         }
         return null;
     }
 
-    
+
     //--------------------------------------------- package protected internals
 
-    OAuthConsumer consumerFromRecord(OAuthConsumerRecord record) {
-        OAuthConsumer consumer = null;
-        if (record != null) {
-            consumer = new OAuthConsumer(
-                null,
-                record.getConsumerKey(),
-                record.getConsumerSecret(),
-                getServiceProvider());
-            if (record.getUserName() != null) {
-                consumer.setProperty("userId", record.getUserName());
-            }
-        }
-        return consumer;
-    }
-
-    OAuthAccessor accessorFromRecord(OAuthAccessorRecord record) {
-        OAuthAccessor accessor = null;
-        if (record != null) {
-            accessor =
-                new OAuthAccessor(getConsumerByKey(record.getConsumerKey()));
-            accessor.accessToken = record.getAccessToken();
-            accessor.requestToken = record.getRequestToken();
-            accessor.tokenSecret = record.getTokenSecret();
-            if (record.getAuthorized() != null) {
-                accessor.setProperty("authorized", record.getAuthorized());
-            }
-            if (record.getUserName() != null) {
-                accessor.setProperty("userId", record.getUserName());
-            }
-        }
-        return accessor;
+    /**
+     * Generates an MD5-based token from the given seed and current nanoTime.
+     */
+    String generateToken(String seed) {
+        String tokenData = seed + System.nanoTime();
+        return DigestUtils.md5Hex(tokenData);
     }
 
     OAuthConsumer getConsumerByKey(String consumerKey) {
@@ -318,35 +269,14 @@ public class JPAOAuthManagerImpl implements OAuthManager {
         } catch (Exception ex) {
             log.debug("ERROR fetching consumer", ex);
         }
-        return consumerFromRecord(record);
+        if (record != null) {
+            return record.toConsumer(getServiceProvider());
+        }
+        return null;
     }
 
     void addAccessor(OAuthAccessor accessor) throws OAuthException {
-
-        OAuthAccessorRecord record = new OAuthAccessorRecord();
-        record.setConsumerKey(accessor.consumer.consumerKey);
-        record.setRequestToken(accessor.requestToken);
-        record.setAccessToken(accessor.accessToken);
-        record.setTokenSecret(accessor.tokenSecret);
-        if (accessor.getProperty("userId") != null) {
-            record.setUserName((String)accessor.getProperty("userId"));
-        }
-
-        if (record.getCreated() != null) {
-            record.setCreated(record.getCreated());
-        } else {
-            record.setCreated(new Timestamp(new Date().getTime()));
-        }
-        
-        if (record.getUpdated() != null) {
-            record.setUpdated(record.getUpdated());
-        } else {
-            record.setUpdated(record.getCreated());
-        }
-
-        if (accessor.getProperty("authorized") != null) {
-            record.setAuthorized((Boolean)accessor.getProperty("authorized"));
-        }
+        OAuthAccessorRecord record = OAuthAccessorRecord.fromAccessor(accessor);
         try {
             strategy.store(record);
         } catch (WebloggerException ex) {
@@ -365,7 +295,10 @@ public class JPAOAuthManagerImpl implements OAuthManager {
         } catch (Exception ex) {
             log.debug("ERROR fetching accessor", ex);
         }
-        return accessorFromRecord(record);
+        if (record != null) {
+            return record.toAccessor(getConsumerByKey(record.getConsumerKey()));
+        }
+        return null;
     }
 
     OAuthAccessor getAccessorByToken(String token) {
@@ -379,7 +312,10 @@ public class JPAOAuthManagerImpl implements OAuthManager {
         } catch (Exception ex) {
             log.debug("ERROR fetching accessor", ex);
         }
-        return accessorFromRecord(record);
+        if (record != null) {
+            return record.toAccessor(getConsumerByKey(record.getConsumerKey()));
+        }
+        return null;
     }
 
     void removeConsumer(OAuthConsumer consumer) throws OAuthException {

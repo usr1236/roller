@@ -19,6 +19,8 @@
 package org.apache.roller.weblogger.pojos;
 
 import java.io.Serializable;
+import net.oauth.OAuthConsumer;
+import net.oauth.OAuthServiceProvider;
 import org.apache.commons.lang3.builder.EqualsBuilder;
 import org.apache.commons.lang3.builder.HashCodeBuilder;
 
@@ -28,11 +30,30 @@ import org.apache.commons.lang3.builder.HashCodeBuilder;
  * There can be up to one for the whole site and up to one per user.
  */
 public class OAuthConsumerRecord implements Serializable {
+
+    /** Property key for storing user identity on OAuthConsumer/OAuthAccessor objects. */
+    public static final String PROPERTY_USER_ID = "userId";
+
+    /** Property key for storing authorization status on OAuthAccessor objects. */
+    public static final String PROPERTY_AUTHORIZED = "authorized";
+
     private String consumerKey;
     private String consumerSecret;
     private String userName;
 
     public OAuthConsumerRecord() {
+    }
+
+    /**
+     * Converts this record to an OAuthConsumer using the given service provider.
+     */
+    public OAuthConsumer toConsumer(OAuthServiceProvider serviceProvider) {
+        OAuthConsumer consumer = new OAuthConsumer(
+            null, consumerKey, consumerSecret, serviceProvider);
+        if (userName != null) {
+            consumer.setProperty(PROPERTY_USER_ID, userName);
+        }
+        return consumer;
     }
 
     /**

@@ -45,6 +45,7 @@ import net.oauth.server.OAuthServlet;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.roller.weblogger.WebloggerException;
 import org.apache.roller.weblogger.business.OAuthManager;
+import org.apache.roller.weblogger.pojos.OAuthConsumerRecord;
 import org.apache.roller.weblogger.config.WebloggerConfig;
 import org.apache.roller.weblogger.config.WebloggerRuntimeConfig;
 import org.apache.roller.weblogger.pojos.WeblogPermission;
@@ -501,7 +502,7 @@ public class RollerAtomHandler implements AtomHandler {
             OAuthMessage requestMessage = OAuthServlet.getMessage(request, null);
             OAuthAccessor accessor = omgr.getAccessor(requestMessage);
             omgr.getValidator().validateMessage(requestMessage, accessor);
-            return (String)accessor.consumer.getProperty("userId");
+            return (String)accessor.consumer.getProperty(OAuthConsumerRecord.PROPERTY_USER_ID);
 
         } catch (Exception ex) {
             log.debug("ERROR authenticating user", ex);

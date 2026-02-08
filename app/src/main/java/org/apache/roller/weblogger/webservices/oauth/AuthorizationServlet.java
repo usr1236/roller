@@ -33,6 +33,7 @@ import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 import org.apache.roller.weblogger.business.OAuthManager;
 import org.apache.roller.weblogger.business.WebloggerFactory;
+import org.apache.roller.weblogger.pojos.OAuthConsumerRecord;
 
 /**
  * Authorization request handler.
@@ -53,7 +54,7 @@ public class AuthorizationServlet extends HttpServlet {
             OAuthManager omgr = WebloggerFactory.getWeblogger().getOAuthManager();
             OAuthAccessor accessor = omgr.getAccessor(requestMessage);
            
-            if (Boolean.TRUE.equals(accessor.getProperty("authorized"))) {
+            if (Boolean.TRUE.equals(accessor.getProperty(OAuthConsumerRecord.PROPERTY_AUTHORIZED))) {
                 // already authorized send the user back
                 returnToConsumer(request, response, accessor);
             } else {
@@ -88,7 +89,7 @@ public class AuthorizationServlet extends HttpServlet {
             } else {
 
                 // if consumer key is for specific user, check username match
-                String consumerUserId = (String)accessor.consumer.getProperty("userId");
+                String consumerUserId = (String)accessor.consumer.getProperty(OAuthConsumerRecord.PROPERTY_USER_ID);
                 if (consumerUserId != null && !userId.equals(consumerUserId)) {
                     throw new ServletException("ERROR: invalid or unspecified userId");
                 }

@@ -24,6 +24,7 @@ import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 import org.apache.roller.weblogger.TestUtils;
 import org.apache.roller.weblogger.business.WebloggerFactory;
+import org.apache.roller.weblogger.pojos.OAuthConsumerRecord;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -75,7 +76,7 @@ public class JPAOAuthManagerTest  {
         assertEquals(consumerKey, consumer.consumerKey);
 
         OAuthAccessor accessor = new OAuthAccessor(consumer);
-        accessor.setProperty("userId", "dummyusername");
+        accessor.setProperty(OAuthConsumerRecord.PROPERTY_USER_ID, "dummyusername");
         omgr.addAccessor(accessor);
         TestUtils.endSession(true);
 

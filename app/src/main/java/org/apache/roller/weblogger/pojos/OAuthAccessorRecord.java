@@ -20,6 +20,9 @@ package org.apache.roller.weblogger.pojos;
 
 import java.io.Serializable;
 import java.sql.Timestamp;
+import java.util.Date;
+import net.oauth.OAuthAccessor;
+import net.oauth.OAuthConsumer;
 import org.apache.commons.lang3.builder.EqualsBuilder;
 import org.apache.commons.lang3.builder.HashCodeBuilder;
 
@@ -38,6 +41,44 @@ public class OAuthAccessorRecord implements Serializable {
     private String userName;
 
     public OAuthAccessorRecord() {
+    }
+
+    /**
+     * Converts this record to an OAuthAccessor using the given consumer.
+     */
+    public OAuthAccessor toAccessor(OAuthConsumer consumer) {
+        OAuthAccessor accessor = new OAuthAccessor(consumer);
+        accessor.accessToken = this.accessToken;
+        accessor.requestToken = this.requestToken;
+        accessor.tokenSecret = this.tokenSecret;
+        if (this.authorized != null) {
+            accessor.setProperty(OAuthConsumerRecord.PROPERTY_AUTHORIZED, this.authorized);
+        }
+        if (this.userName != null) {
+            accessor.setProperty(OAuthConsumerRecord.PROPERTY_USER_ID, this.userName);
+        }
+        return accessor;
+    }
+
+    /**
+     * Creates a new OAuthAccessorRecord from an OAuthAccessor.
+     */
+    public static OAuthAccessorRecord fromAccessor(OAuthAccessor accessor) {
+        OAuthAccessorRecord record = new OAuthAccessorRecord();
+        record.setConsumerKey(accessor.consumer.consumerKey);
+        record.setRequestToken(accessor.requestToken);
+        record.setAccessToken(accessor.accessToken);
+        record.setTokenSecret(accessor.tokenSecret);
+        if (accessor.getProperty(OAuthConsumerRecord.PROPERTY_USER_ID) != null) {
+            record.setUserName((String) accessor.getProperty(OAuthConsumerRecord.PROPERTY_USER_ID));
+        }
+        if (accessor.getProperty(OAuthConsumerRecord.PROPERTY_AUTHORIZED) != null) {
+            record.setAuthorized((Boolean) accessor.getProperty(OAuthConsumerRecord.PROPERTY_AUTHORIZED));
+        }
+        Timestamp now = new Timestamp(new Date().getTime());
+        record.setCreated(now);
+        record.setUpdated(now);
+        return record;
     }
 
     /**

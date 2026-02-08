@@ -34,6 +34,7 @@ import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 import org.apache.roller.weblogger.business.OAuthManager;
 import org.apache.roller.weblogger.business.WebloggerFactory;
+import org.apache.roller.weblogger.pojos.OAuthConsumerRecord;
 
 /**
  * Access Token request handler
@@ -65,7 +66,7 @@ public class AccessTokenServlet extends HttpServlet {
             omgr.getValidator().validateMessage(requestMessage, accessor);
             
             // make sure token is authorized
-            if (!Boolean.TRUE.equals(accessor.getProperty("authorized"))) {
+            if (!Boolean.TRUE.equals(accessor.getProperty(OAuthConsumerRecord.PROPERTY_AUTHORIZED))) {
                  OAuthProblemException problem = new OAuthProblemException("permission_denied");
                 throw problem;
             }
